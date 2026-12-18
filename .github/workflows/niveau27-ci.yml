@@ -15,3 +15,5 @@ jobs:
           persist-credentials: false
       - run: cargo test --locked --all-targets
       - run: cargo build --locked --release
+      - name: Smoke test portable executable (four languages)
+        run: python tools/smoke_windows.py target/release/WoW-Forever-Addon-Updater.exe

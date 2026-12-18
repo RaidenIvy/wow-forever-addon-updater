@@ -1,5 +1,6 @@
 """Exercise the distributed executable without a system Python in its environment."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -46,6 +47,10 @@ def main():
             if '--check' in args:
                 assert '[1/2]' in output and '[2/2]' in output and '[3/' not in output
                 assert '\x1b' not in output and '\r' not in output.replace('\r\n','\n')
+        preview = subprocess.run([str(portable), '--recovery-status', '--addons-dir', str(addons)],
+                                 cwd=base, env=env, input=b'', capture_output=True, timeout=20, check=True)
+        assert json.loads(preview.stdout) == {'status': 'clean', 'addons': []}
+        assert not (game / '_forever_' / '.mise-a-jour-addons').exists()
         assert not list(addons.iterdir())
         assert list(portable.parent.iterdir()) == [portable]
     print('OK: standalone startup, version, help, no-argument launch and read-only check.')

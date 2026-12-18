@@ -70,6 +70,15 @@ GitHub peut limiter temporairement les vérifications anonymes répétées. Un p
 - Si une publication stable est absente, si l’édition Forever manque ou si l’auteur a modifié la numérotation d’une façon non comparable, le lanceur le signale. Une source en panne n’empêche pas d’utiliser une autre source valide pour le même addon.
 - Si la vérification des fichiers installés échoue, le lanceur tente de remettre les anciens modules. Après une coupure du PC, un dossier `_forever_\.mise-a-jour-addons` peut subsister. Vérifie son contenu et la dernière sauvegarde avant de relancer. Pour restaurer manuellement un module, ferme WoW, déplace son dossier actuel hors de `Interface\AddOns` et copie l’ancien dossier depuis l’archive.
 
+Pour une transaction interrompue créée par cette version, prévisualise les opérations sans réseau ni déplacement de fichier :
+
+```powershell
+.\WoW-Forever-Addon-Updater.exe --recovery-status --addons-dir "D:\Jeux\World of Warcraft\_forever_\Interface\AddOns"
+```
+
+Après lecture du rapport JSON et une fois le jeu fermé, remplace `--recovery-status` par `--restore-interrupted` si tu veux revenir aux anciens modules. Les nouveaux fichiers non modifiés sont conservés dans un dossier de récupération distinct ; le ZIP d'origine et `WTF` ne sont pas touchés. Toute situation ambiguë (modification manuelle, ancien format sans journal, autre exécution active) est refusée. En cas d'incertitude, conserve le dossier de travail et la sauvegarde.
+
+
 ## Construire et tester
 
 La version 2.0 est une application Rust native. Elle utilise `curl.exe` fourni par Windows pour les téléchargements HTTPS. L’analyse, le choix des publications, la lecture et l’écriture des archives, la sauvegarde et le retour arrière sont implémentés en Rust. Le programme utilise les fonctions de Windows pour choisir la langue, trouver le jeu et ouvrir le sélecteur de dossier.

@@ -12,6 +12,7 @@ macro_rules! ensure {($ok:expr,$key:expr $(,$arg:expr)* $(,)?)=>{if !($ok){retur
 mod files;
 mod inventory;
 mod progress;
+mod recovery;
 mod sources;
 use progress::Progress;
 mod ui;
@@ -20,6 +21,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Default)]
 struct Args {
     check: bool,
+    recovery: Option<bool>,
     root: Option<PathBuf>,
     backup: Option<PathBuf>,
     sources: Option<PathBuf>,
@@ -41,6 +43,7 @@ fn args(v: &[String]) -> R<Option<Args>> {
                 return Ok(None);
             }
             "--check" if val.is_none() => a.check = true,
+            "--recovery-status" | "--restore-interrupted" if val.is_none() && a.recovery.is_none() => a.recovery = Some(f == "--restore-interrupted"),
             "--addons-dir" | "--backup-dir" | "--sources" | "--lang" => {
                 let v = val
                     .or_else(|| it.next().map(String::as_str))
@@ -98,13 +101,14 @@ fn apply(
 ) -> R<()> {
     progress.stage(3, "progress_prepare", Some(updates.len()));
     ui::game_closed(root)?;
-    let shared = root.ancestors().nth(2).unwrap().join(".mise-a-jour-addons");
+    let shared = recovery::dir(root)?;
     if let Err(e) = fs::create_dir(&shared) {
         if e.kind() == io::ErrorKind::AlreadyExists {
             return Err(tr!("lock", shared.display()).into());
         }
         return Err(e.into());
     }
+    let guard = recovery::lock(&shared, true)?;
     let stage = shared.join("prets");
     let old = shared.join("anciens");
     let result = (|| -> R<()> {
@@ -137,10 +141,14 @@ fn apply(
         ui::game_closed(root)?;
         fs::create_dir(&old)?;
         progress.stage(5, "progress_install", Some(tree.len()));
-        files::swap(root, &stage, &old, &tree, || progress.tick())
+        recovery::record(root, &shared, &tree)?;
+        files::swap(root, &stage, &old, &tree, || progress.tick())?;
+        recovery::complete(&shared)
+
     })();
+    drop(guard);
     if let Err(e) = result {
-        if old.is_dir() && fs::read_dir(&old)?.next().is_some() {
+        if recovery::has_journal(&shared) || (old.is_dir() && fs::read_dir(&old)?.next().is_some()) {
             progress.report(tr!("recovered", shared.display()))
         } else {
             files::cleanup(&shared, root)?
@@ -150,6 +158,14 @@ fn apply(
     files::cleanup(&shared, root)
 }
 fn run(a: Args) -> R<bool> {
+    if let Some(apply) = a.recovery {
+        ensure!(!a.check && a.root.is_some() && a.backup.is_none() && a.sources.is_none(), "arg_bad");
+        let root = ui::locate(a.root)?.canonicalize()?;
+        ui::game_info(&root)?;
+        if apply { ui::game_closed(&root)?; }
+        println!("{}", serde_json::to_string_pretty(&recovery::recover(&root, apply)?)?);
+        return Ok(true);
+    }
     let progress = Progress::new(a.check);
     progress.stage(1, "progress_scan", None);
     let root = ui::locate(a.root)?;

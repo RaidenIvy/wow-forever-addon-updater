@@ -291,3 +291,81 @@ fn old_polestar_manifest_and_new_profile_keep_the_same_bundle_owner() {
     );
     assert_eq!(inv.group["Polestar_Nav"], "Polestar");
 }
+
+fn recovery_fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("_forever_").join("Interface").join("AddOns");
+    fixture(&root, "Example", "old", "");
+    let shared = recovery::dir(&root).unwrap();
+    let guard_root = t.path().join("_forever_").join("WTF");
+    fs::create_dir(&guard_root).unwrap();
+    fs::write(guard_root.join("save"), "untouched").unwrap();
+    fixture(&shared.join("prets"), "Example", "new", "");
+    fs::create_dir(shared.join("anciens")).unwrap();
+    drop(recovery::lock(&shared, true).unwrap());
+    let entries = ["main.lua", "Example.toc"].into_iter().map(|file| {
+        (PathBuf::from(file), files::hash(&shared.join("prets/Example").join(file)).unwrap())
+    }).collect();
+    recovery::record(&root, &shared, &BTreeMap::from([("Example".into(), entries)])).unwrap();
+    (t, root, shared)
+}
+
+#[test]
+fn recovery_accepts_each_interrupted_rename_boundary() {
+    for interrupted_after in 0..3 {
+        let (_temp, root, shared) = recovery_fixture();
+        let live = root.join("Example");
+        if interrupted_after > 0 { fs::rename(&live, shared.join("anciens/Example")).unwrap(); }
+        if interrupted_after > 1 { fs::rename(shared.join("prets/Example"), &live).unwrap(); }
+        let before = fs::read(shared.join("transaction.json")).unwrap();
+        let preview = recovery::recover(&root, false).unwrap();
+        assert_eq!(preview["status"], "recovery_available");
+        assert_eq!(preview["addons"][0]["restore_old"], interrupted_after > 0);
+        assert_eq!(preview["addons"][0]["preserve_new"], interrupted_after > 1);
+        assert_eq!(fs::read(shared.join("transaction.json")).unwrap(), before);
+        let restored = recovery::recover(&root, true).unwrap();
+        assert_eq!(restored["status"], "recovered");
+        assert_eq!(fs::read_to_string(live.join("main.lua")).unwrap(), "old");
+        assert!(!shared.exists());
+        assert_eq!(fs::read_to_string(root.ancestors().nth(2).unwrap().join("WTF/save")).unwrap(), "untouched");
+        let preserved = PathBuf::from(restored["preserved_in"].as_str().unwrap());
+        assert_eq!(fs::read_to_string(preserved.join("transaction/prets/Example/main.lua")).unwrap(), "new");
+        assert_eq!(recovery::recover(&root, false).unwrap()["status"], "clean");
+    }
+}
+
+#[test]
+fn recovery_refuses_modified_installed_addon_and_active_lock() {
+    let (_temp, root, shared) = recovery_fixture();
+    let live = root.join("Example");
+    let held = recovery::lock(&shared, false).unwrap();
+    assert!(recovery::recover(&root, false).is_err());
+    drop(held);
+    fs::rename(&live, shared.join("anciens/Example")).unwrap();
+    fs::rename(shared.join("prets/Example"), &live).unwrap();
+    fs::write(live.join("extra.txt"), "personal edit").unwrap();
+    assert!(recovery::recover(&root, true).is_err());
+    assert_eq!(fs::read_to_string(live.join("extra.txt")).unwrap(), "personal edit");
+    assert_eq!(fs::read_to_string(shared.join("anciens/Example/main.lua")).unwrap(), "old");
+}
+
+#[test]
+fn recovery_preserves_a_fully_completed_update_if_cleanup_was_interrupted() {
+    let (_temp, root, shared) = recovery_fixture();
+    let live = root.join("Example");
+    fs::rename(&live, shared.join("anciens/Example")).unwrap();
+    fs::rename(shared.join("prets/Example"), &live).unwrap();
+    recovery::complete(&shared).unwrap();
+    assert_eq!(recovery::recover(&root, false).unwrap()["status"], "completed_cleanup_pending");
+    recovery::recover(&root, true).unwrap();
+    assert_eq!(fs::read_to_string(live.join("main.lua")).unwrap(), "new");
+}
+
+#[test]
+fn recovery_preserves_unjournaled_legacy_directory() {
+    let (_temp, root, shared) = recovery_fixture();
+    fs::remove_file(shared.join("transaction.json")).unwrap();
+    assert!(recovery::recover(&root, true).is_err());
+    assert_eq!(fs::read_to_string(root.join("Example/main.lua")).unwrap(), "old");
+    assert!(shared.is_dir());
+}
