@@ -288,6 +288,8 @@ pub fn help() {
     ] {
         println!("  {opt:<22} {}", text(key, &[]));
     }
+    println!("  --recovery-status      Offline JSON preview (requires --addons-dir PATH)");
+    println!("  --restore-interrupted Restore an interrupted transaction (requires --addons-dir PATH)");
 }
 #[cfg(test)]
 mod tests {
