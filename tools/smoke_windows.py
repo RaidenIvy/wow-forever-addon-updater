@@ -32,7 +32,7 @@ def main():
         for k in ('VIRTUAL_ENV', 'CONDA_PREFIX', 'WAGO_API_TOKEN'):
             env.pop(k, None)
         assert not shutil.which('python.exe', path=env['PATH'])
-        for args, expected in ((['--version'], '2.0.2'), (['--help'], '--check'),
+        for args, expected in ((['--version'], '2.0.3'), (['--help'], '--check'),
                                ([], 'Aucune mise à jour nécessaire.'), (['--check'], 'Vérification seule.'),
                                (['--lang', 'en', '--check'], 'Check only.'),
                                (['--lang=de', '--check'], 'Nur Prüfung.'),

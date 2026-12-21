@@ -688,7 +688,7 @@ dependencies = [
 
 [[package]]
 name = "wow-forever-addon-updater"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "embed-resource",
  "md-5",

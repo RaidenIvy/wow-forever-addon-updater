@@ -2,6 +2,8 @@
 
 Mesures du 10 décembre 2026 sur un Intel Core i5-10600K, Windows 11 build 26300. Le point de référence est l’exécutable Python publié en version 1.1.0. Les deux séries utilisent le lanceur Rust complet. La deuxième porte sur le fichier de la release, vérifié par son empreinte SHA-256 `d2d8db760b4daef3bb763708700e8a6b9d0c71c231d4e771fa407b1d88838369`.
 
+Cette empreinte identifie le binaire historique mesuré, pas un téléchargement actuel. Pour vérifier un téléchargement, utilise le fichier SHA256SUMS.txt de sa propre publication.
+
 | Sources utilisées pour les mises à jour | Opération | Essais par exécutable | Médiane Python | Médiane Rust | Rapport |
 |---|---|---:|---:|---:|---:|
 | GitHub + CurseForge | Démarrage et fermeture avec `--version` | 12 | 0.685 s | 0.014 s | 50.51× |
